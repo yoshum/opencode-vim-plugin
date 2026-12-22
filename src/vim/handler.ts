@@ -1,4 +1,4 @@
-import { VimTextarea } from "./textarea"
+import { snapshotText, VimTextarea } from "./textarea"
 import type { Accessor } from "solid-js"
 import type { createVimState, VimRegister, VimSnapshot } from "./state"
 import type { TextareaRenderable } from "@opentui/core"
@@ -382,10 +382,7 @@ export function createVimHandler(options: {
 
   function snapshot(): VimSnapshot {
     if (input.snapshot) return input.snapshot()
-    return {
-      text: input.textarea().plainText,
-      cursor: input.textarea().cursorOffset,
-    }
+    return snapshotText(options.textarea())
   }
 
   function restore(next: VimSnapshot) {

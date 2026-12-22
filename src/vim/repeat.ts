@@ -1,4 +1,4 @@
-import type { VimTextarea } from "./textarea"
+import { snapshotText, type VimTextarea } from "./textarea"
 import type { TextareaRenderable } from "@opentui/core"
 import type { createVimState, VimSnapshot } from "./state"
 import { replaceUnderCursor } from "./motions"
@@ -116,7 +116,7 @@ export function createVimRepeat(input: {
   // textarea instance instead - it's already known to be the right one.
   function recorderSnapshot(active: VimPatchRepeat): VimSnapshot {
     const recorder = active.recorder
-    if (recorder) return { text: recorder.textarea.plainText, cursor: recorder.textarea.cursorOffset }
+    if (recorder) return snapshotText(recorder.textarea)
     return input.snapshot()
   }
 

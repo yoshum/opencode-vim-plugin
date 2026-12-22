@@ -4,8 +4,7 @@ const identity = { toIndex: (offset: number) => offset, toOffset: (index: number
 
 // Vim spans use UTF-16 indices. OpenTUI offsets count cells, plus one per newline.
 // A position inside a grapheme belongs to its first cell.
-export function textPositions(editor: TextareaRenderable) {
-  const text = editor.plainText
+export function textPositions(editor: TextareaRenderable, text = editor.plainText) {
   if (!/[^\x20-\x7e\n]/.test(text)) return identity
 
   const maxWidth = Math.max(2, editor.editBuffer.getTabWidth())
