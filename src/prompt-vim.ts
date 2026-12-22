@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process"
 import type { Context, KeymapCommand } from "@opencode/plugin/tui/context"
 import { CliRenderEvents, RGBA, type KeyEvent, type TextareaRenderable } from "@opentui/core"
 import { createVimHandler, type VimEvent } from "./vim/handler"
+import { snapshotText } from "./vim/textarea"
 import { textPositions } from "./vim/text-position"
 import { useVimIndicator } from "./vim/indicator"
 import { createVimState, type VimMode, type VimRegister } from "./vim/state"
@@ -522,14 +523,14 @@ export function createPromptVim(
         paste.editor !== editor || paste.generation !== pasteGeneration ||
         editor !== lastPromptEditor || editor !== context.renderer.currentFocusedEditor
       ) return originalInsertText.apply(editor, args)
-      const pre = { text: editor.plainText, cursor: editor.cursorOffset }
+      const pre = snapshotText(editor)
       inserting = true
       try {
         return originalInsertText.apply(editor, args)
       } finally {
         inserting = false
         if (paste.generation === pasteGeneration && !disposed) {
-          const post = { text: editor.plainText, cursor: editor.cursorOffset }
+          const post = snapshotText(editor)
           if (pre.text !== post.text) {
             if (lastPaste !== paste || pasteTail?.text !== pre.text) {
               state.commitEdit(pasteTail?.text === pre.text ? pasteTail : pre)

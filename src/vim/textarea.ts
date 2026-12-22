@@ -1,6 +1,11 @@
 import type { TextareaRenderable } from "@opentui/core"
 import { textPositions } from "./text-position"
 
+export function snapshotText(editor: TextareaRenderable) {
+  const text = editor.plainText
+  return { text, cursor: textPositions(editor, text).toIndex(editor.cursorOffset) }
+}
+
 // The Vim core uses string indices for cursorOffset and spans. Keep the host
 // editor live so edits made outside Vim are visible to the next motion.
 export class VimTextarea {

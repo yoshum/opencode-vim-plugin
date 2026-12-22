@@ -196,6 +196,23 @@ describe("Unicode prompt motions", () => {
     expect(textarea.cursorOffset).toBe(6)
   })
 
+  test("dot repeats an insertion before a matching character at the new cursor", async () => {
+    const { textarea, press } = await setup("日ab", 2)
+    press("i")
+    textarea.insertText("a")
+    press("escape")
+    press("$")
+    press(".")
+    expect(textarea.plainText).toBe("日aaab")
+    expect(textarea.cursorOffset).toBe(4)
+    press("u")
+    expect(textarea.plainText).toBe("日aab")
+    expect(textarea.cursorOffset).toBe(4)
+    press("r", { ctrl: true })
+    expect(textarea.plainText).toBe("日aaab")
+    expect(textarea.cursorOffset).toBe(4)
+  })
+
   test("g$ stops on the current wrapped row when the viewport has scrolled", async () => {
     const { textarea, press } = await setup("日".repeat(100), 100, 10)
     press("g")
