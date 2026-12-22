@@ -565,6 +565,15 @@ for (const keys of ["diw", "ciw", "de", "cw", "dE", "cW"]) {
   })
 }
 
+for (const keys of ["dfe", "cfe"]) {
+  test(`${keys} matches the base letter and includes its combining mark`, async () => {
+    const { textarea, state, press } = await setup("cafe\u0301 bee")
+    for (const key of keys) press(key)
+    expect(textarea.plainText).toBe(" bee")
+    expect(state.register()?.text).toBe("cafe\u0301")
+  })
+}
+
 for (const keys of ["x", "diw", "db"]) {
   test(`${keys} saves zero-width characters consumed by the deletion`, async () => {
     const zero = "\u200b\u2060\ufeff"
@@ -611,4 +620,13 @@ test("diw keeps marks attached to a selected space", async () => {
   for (const key of "diw") press(key)
   expect(textarea.plainText).toBe("xb")
   expect(state.register()?.text).toBe(" \u0301")
+})
+
+test("backward T stops after the whole match for motion and deletion", async () => {
+  const { textarea, state, press } = await setup("e\u0301abc")
+  for (const key of "$Te") press(key)
+  expect(textarea.cursorOffset).toBe(1)
+  for (const key of "$dTe") press(key)
+  expect(textarea.plainText).toBe("e\u0301c")
+  expect(state.register()?.text).toBe("ab")
 })

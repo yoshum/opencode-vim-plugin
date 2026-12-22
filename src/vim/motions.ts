@@ -862,16 +862,18 @@ export function firstNonWhitespace(text: string, offset: number) {
 }
 
 export function findCharTargetInLine(text: string, offset: number, char: string, forward: boolean, skip = 1) {
-  if (forward) {
-    for (let i = offset + skip; i < text.length; i++) {
-      if (text[i] === char) return i
-    }
-    return null
-  }
-  for (let i = offset - skip; i >= 0; i--) {
-    if (text[i] === char) return i
+  const { next, previous } = graphemeBoundaries(text)
+  let i = offset
+  for (let distance = 1; forward ? i < text.length : i > 0; distance++) {
+    i = forward ? next(i) : previous(i)
+    if (distance >= skip && text[i] === char) return i
   }
   return null
+}
+
+export function tillTarget(text: string, target: number, forward: boolean) {
+  const { next, previous } = graphemeBoundaries(text)
+  return forward ? previous(target) : next(target)
 }
 
 export function findCharInLine(
@@ -884,7 +886,7 @@ export function findCharInLine(
 ) {
   const target = findCharTargetInLine(text, offset, char, forward, till && repeat ? 2 : 1)
   if (target === null) return offset
-  return till ? target + (forward ? -1 : 1) : target
+  return till ? tillTarget(text, target, forward) : target
 }
 
 export function copyWordNext(rows: VimCopyRow[], get: (idx: number) => string, idx: number, col: number, big: boolean) {

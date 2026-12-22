@@ -250,3 +250,11 @@ for (const [text, keys, column] of [
     expect(textarea.cursorOffset).toBe(column)
   })
 }
+
+test("repeating t skips the same match after a multi-unit grapheme", async () => {
+  const { textarea, press } = await setup("a👍xbx")
+  for (const key of "tx") press(key)
+  expect(textarea.cursorOffset).toBe(1)
+  press(";")
+  expect(textarea.cursorOffset).toBe(4)
+})

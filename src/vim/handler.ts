@@ -74,6 +74,7 @@ import {
   substituteLine,
   substituteLineEnd,
   syncSelection,
+  tillTarget,
   toggleVisualEnd,
   toggleCase,
   toggleSelectionCase,
@@ -834,7 +835,9 @@ export function createVimHandler(options: {
 
   function findCharCount(char: string, forward: boolean, till: boolean, count: number, repeat = false) {
     const target = findCharTargetOffset(char, forward, till, count, repeat)
-    if (target !== null) input.textarea().cursorOffset = target + (till ? (forward ? -1 : 1) : 0)
+    if (target === null) return
+    const textarea = input.textarea()
+    textarea.cursorOffset = till ? tillTarget(textarea.plainText, target, forward) : target
   }
 
   function findOperation(char: string, forward: boolean, till: boolean, count = 1) {
@@ -844,11 +847,11 @@ export function createVimHandler(options: {
     if (offset === null) return charwiseOperation(null)
 
     if (forward) {
-      const spanEnd = till ? offset : offset + 1
+      const spanEnd = till ? offset : textarea.nextIndex(offset)
       return charwiseOperation(spanEnd > start ? { start, end: spanEnd } : null)
     }
 
-    const spanStart = till ? offset + 1 : offset
+    const spanStart = till ? textarea.nextIndex(offset) : offset
     return charwiseOperation(spanStart < start ? { start: spanStart, end: start } : null)
   }
 
