@@ -78,6 +78,7 @@ import {
   toggleCase,
   toggleSelectionCase,
   wordEnd,
+  wordStartAtOrBefore,
   wordTextObjectOperation,
   yankSelection,
 } from "./motions"
@@ -511,8 +512,9 @@ export function createVimHandler(options: {
   function nextWordOperation(big: boolean, count = 1) {
     const textarea = input.textarea()
     const start = textarea.cursorOffset
+    const { indexAtOrAfter } = textarea.positions
     const end = Array.from({ length: count }).reduce<number>(
-      (offset) => nextWordStart(textarea.plainText, offset, big),
+      (offset) => indexAtOrAfter(nextWordStart(textarea.plainText, offset, big)),
       start,
     )
     return charwiseOperation(end > start ? { start, end } : null)
@@ -521,8 +523,9 @@ export function createVimHandler(options: {
   function previousWordOperation(count = 1) {
     const textarea = input.textarea()
     const end = textarea.cursorOffset
+    const { indexAtOrAfter } = textarea.positions
     const start = Array.from({ length: count }).reduce<number>(
-      (offset) => prevWordStart(textarea.plainText, offset, false),
+      (offset) => indexAtOrAfter(wordStartAtOrBefore(textarea.plainText, textarea.previousIndex(offset), false)),
       end,
     )
     return charwiseOperation(start < end ? { start, end } : null)
@@ -533,7 +536,7 @@ export function createVimHandler(options: {
     const start = textarea.cursorOffset
     if (start >= textarea.plainText.length) return charwiseOperation(null)
     const end = Array.from({ length: count }).reduce<number>(
-      (offset) => wordEnd(textarea.plainText, offset, big) + 1,
+      (offset) => textarea.nextIndex(wordEnd(textarea.plainText, offset, big)),
       start,
     )
     return charwiseOperation(end > start ? { start, end } : null)

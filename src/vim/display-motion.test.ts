@@ -103,6 +103,15 @@ describe("Unicode prompt motions", () => {
         expect(textarea.cursorOffset).toBe(column)
       }
     })
+
+    test(`b crosses U+${code} to reach the previous word`, async () => {
+      const { textarea, press } = await setup("foo" + zero + "bar baz")
+      press("$")
+      for (const column of [7, 3, 0]) {
+        press("b")
+        expect(textarea.cursorOffset).toBe(column)
+      }
+    })
   }
 
   test("moves between whole characters in a mixed-width prompt", async () => {
@@ -226,3 +235,18 @@ test("visual r replaces each grapheme once and preserves line breaks", async () 
   for (const key of "vjrz") press(key)
   expect(textarea.plainText).toBe("zz\nzx")
 })
+
+for (const [text, keys, column] of [
+  ["cafe\u0301 bar", "w", 5],
+  ["cafe\u0301 bar", "ee", 7],
+  ["1️⃣ foo", "w", 3],
+  ["foo 👍 bar", "eee", 9],
+  ["foo 👍 bar", "EEE", 9],
+  ["foo 👍 bar", "WW", 7],
+] as const) {
+  test(`${keys} moves past whole graphemes in ${text}`, async () => {
+    const { textarea, press } = await setup(text)
+    for (const key of keys) press(key)
+    expect(textarea.cursorOffset).toBe(column)
+  })
+}
