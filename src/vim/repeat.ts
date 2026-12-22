@@ -1,3 +1,4 @@
+import type { VimTextarea } from "./textarea"
 import type { TextareaRenderable } from "@opentui/core"
 import type { createVimState, VimSnapshot } from "./state"
 import { replaceUnderCursor } from "./motions"
@@ -30,7 +31,7 @@ type VimPatchRepeat = Extract<VimActiveRepeat, { type: "patch" }>
 
 export function createVimRepeat(input: {
   state: ReturnType<typeof createVimState>
-  textarea: () => TextareaRenderable
+  textarea: () => VimTextarea
   snapshot: () => VimSnapshot
   snapshotDataEqual?: (before: unknown, after: unknown) => boolean
   tracked: () => boolean
@@ -94,12 +95,7 @@ export function createVimRepeat(input: {
     const textarea = input.textarea()
     const start = clampOffset(base.cursor + next.startOffset, textarea.plainText.length)
     const end = Math.max(start, clampOffset(base.cursor + next.baseEndOffset, textarea.plainText.length))
-    if (end > start) {
-      const startPos = textarea.editBuffer.offsetToPosition(start)
-      const endPos = textarea.editBuffer.offsetToPosition(end)
-      if (!startPos || !endPos) return
-      textarea.deleteRange(startPos.row, startPos.col, endPos.row, endPos.col)
-    }
+    if (end > start && !textarea.deleteRange(start, end)) return
     textarea.cursorOffset = start
     if (next.insert) textarea.insertText(next.insert)
     textarea.cursorOffset = start + next.insert.length
@@ -143,7 +139,7 @@ export function createVimRepeat(input: {
   }
 
   function startRecording(active: VimPatchRepeat) {
-    const textarea = input.textarea()
+    const textarea = input.textarea().editor
     const recorder = {
       textarea,
       insertText: textarea.insertText,

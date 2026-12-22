@@ -1,3 +1,4 @@
+import { VimTextarea } from "./textarea"
 import type { Accessor } from "solid-js"
 import type { createVimState, VimRegister, VimSnapshot } from "./state"
 import type { TextareaRenderable } from "@opentui/core"
@@ -144,7 +145,7 @@ function normalizedKeyName(event: VimKeyLike) {
   return event.name ?? ""
 }
 
-export function createVimHandler(input: {
+export function createVimHandler(options: {
   enabled: Accessor<boolean>
   state: ReturnType<typeof createVimState>
   textarea: Accessor<TextareaRenderable>
@@ -206,6 +207,7 @@ export function createVimHandler(input: {
   langmap?: Accessor<Record<string, string> | undefined>
   vimEscapeSequence?: string
 }) {
+  const input = { ...options, textarea: () => new VimTextarea(options.textarea()) }
   let wantedColumn: VimWantedColumn | undefined
   let visualWantedColumn: VimWantedColumn | undefined
   let pendingOperatorCount = 1
@@ -397,7 +399,7 @@ export function createVimHandler(input: {
       input.restore(next)
       return
     }
-    input.textarea().setText(next.text)
+    input.textarea().editor.setText(next.text)
     input.textarea().cursorOffset = Math.max(0, Math.min(next.cursor, next.text.length))
   }
 
@@ -2334,14 +2336,7 @@ export function createVimHandler(input: {
             if (key === escapeSecond && !hasModifier(event)) {
               // Remove the first char that was already typed using proper textarea API
               const pos = input.textarea().cursorOffset
-              if (pos > 0) {
-                const start = input.textarea().editBuffer.offsetToPosition(pos - 1)
-                const end = input.textarea().editBuffer.offsetToPosition(pos)
-                if (start && end) {
-                  input.textarea().deleteRange(start.row, start.col, end.row, end.col)
-                  input.textarea().cursorOffset = pos - 1
-                }
-              }
+              if (pos > 0 && input.textarea().deleteRange(pos - 1, pos)) input.textarea().cursorOffset = pos - 1
               // Trigger escape
               input.state.setMode("normal")
               input.state.commitEdit(snapshot())

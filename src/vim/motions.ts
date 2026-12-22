@@ -1,4 +1,4 @@
-import type { TextareaRenderable } from "@opentui/core"
+import type { VimTextarea as TextareaRenderable } from "./textarea"
 import type { VimRegister } from "./state"
 
 export type VimSpan = { start: number; end: number }
@@ -94,10 +94,6 @@ function previousParagraphTarget(text: string, cursor: number): number {
   return 0
 }
 
-function lineColumn(text: string, offset: number) {
-  return offset - lineStart(text, offset)
-}
-
 function bracketAtOrAfter(text: string, offset: number) {
   const end = lineEnd(text, offset)
   for (let pos = offset; pos < end; pos++) {
@@ -138,24 +134,20 @@ export function matchingBracketTarget(text: string, offset: number) {
   return null
 }
 
-function moveUp(text: string, offset: number, column: VimWantedColumn = lineColumn(text, offset)) {
-  const targetStart = prevLineStart(text, offset)
-  if (targetStart === undefined) return offset
-  const targetLast = lineLast(text, targetStart)
-  const col = column === "end" ? targetLast - targetStart : column
-  return Math.min(targetStart + col, targetLast)
-}
-
-function moveDown(text: string, offset: number, column: VimWantedColumn = lineColumn(text, offset)) {
-  const targetStart = nextLineStart(text, offset)
-  if (targetStart === undefined) return offset
-  const targetLast = lineLast(text, targetStart)
-  const col = column === "end" ? targetLast - targetStart : column
-  return Math.min(targetStart + col, targetLast)
+function moveToColumn(
+  textarea: TextareaRenderable,
+  start: number | undefined,
+  column: VimWantedColumn = getLineColumn(textarea),
+) {
+  if (start === undefined) return
+  const last = lineLast(textarea.plainText, start)
+  const positions = textarea.positions
+  textarea.cursorOffset = column === "end" ? last : Math.min(last, positions.toIndex(positions.toOffset(start) + column))
 }
 
 export function getLineColumn(textarea: TextareaRenderable) {
-  return lineColumn(textarea.plainText, textarea.cursorOffset)
+  const start = lineStart(textarea.plainText, textarea.cursorOffset)
+  return textarea.editor.cursorOffset - textarea.positions.toOffset(start)
 }
 
 export function moveLeft(textarea: TextareaRenderable) {
@@ -197,15 +189,14 @@ export function alignVisualColumn(textarea: TextareaRenderable, column: number) 
   const text = textarea.plainText
 
   while (cursor.visualCol < column) {
-    const next = textarea.cursorOffset + 1
+    const next = textarea.nextIndex
     if (next > lineLast(text, textarea.cursorOffset)) break
 
-    if (typeof view.setCursorByOffset === "function") view.setCursorByOffset(next)
-    else textarea.cursorOffset = next
+    setVisualOffset(textarea, next)
 
     const moved = view.getVisualCursor()
-    if (moved.offset === cursor.offset || moved.visualRow !== row) {
-      textarea.cursorOffset = cursor.offset
+    if (moved.offset === cursor.offset || moved.visualRow !== row || moved.visualCol > column) {
+      textarea.editor.cursorOffset = cursor.offset
       break
     }
     cursor = moved
@@ -215,31 +206,31 @@ export function alignVisualColumn(textarea: TextareaRenderable, column: number) 
 export function moveRight(textarea: TextareaRenderable) {
   const text = textarea.plainText
   const last = lineLast(text, textarea.cursorOffset)
-  textarea.cursorOffset = Math.min(last, textarea.cursorOffset + 1)
+  textarea.cursorOffset = Math.min(last, textarea.nextIndex)
 }
 
 export function moveLineUp(textarea: TextareaRenderable, column?: VimWantedColumn) {
   const text = textarea.plainText
-  textarea.cursorOffset = moveUp(text, textarea.cursorOffset, column)
+  moveToColumn(textarea, prevLineStart(text, textarea.cursorOffset), column)
 }
 
 export function moveLineDown(textarea: TextareaRenderable, column?: VimWantedColumn) {
   const text = textarea.plainText
-  textarea.cursorOffset = moveDown(text, textarea.cursorOffset, column)
+  moveToColumn(textarea, nextLineStart(text, textarea.cursorOffset), column)
 }
 
 // Use TextareaRenderable's public APIs so wrapping matches OpenTUI.
 export function moveVisualLineUp(textarea: TextareaRenderable) {
-  if (typeof textarea.moveCursorUp === "function") {
-    textarea.moveCursorUp()
+  if (typeof textarea.editor.moveCursorUp === "function") {
+    textarea.editor.moveCursorUp()
     return
   }
   moveLineUp(textarea)
 }
 
 export function moveVisualLineDown(textarea: TextareaRenderable) {
-  if (typeof textarea.moveCursorDown === "function") {
-    textarea.moveCursorDown()
+  if (typeof textarea.editor.moveCursorDown === "function") {
+    textarea.editor.moveCursorDown()
     return
   }
   moveLineDown(textarea)
@@ -247,7 +238,7 @@ export function moveVisualLineDown(textarea: TextareaRenderable) {
 
 function setVisualOffset(textarea: TextareaRenderable, offset: number) {
   const view = textarea.editorView as { setCursorByOffset?: (offset: number) => void }
-  if (typeof view?.setCursorByOffset === "function") view.setCursorByOffset(offset)
+  if (typeof view?.setCursorByOffset === "function") view.setCursorByOffset(textarea.positions.toOffset(offset))
   else textarea.cursorOffset = offset
 }
 
@@ -280,7 +271,7 @@ export function visualLineEnd(textarea: TextareaRenderable) {
 
   let offset = textarea.cursorOffset
   while (offset < lineLast(textarea.plainText, offset)) {
-    setVisualOffset(textarea, offset + 1)
+    setVisualOffset(textarea, textarea.nextIndex)
     const moved = textarea.cursorOffset
     if (moved === offset) return offset
     if (visualRow(textarea) !== row) {
@@ -522,7 +513,7 @@ function paragraphTextObjectRange(text: string, cursor: number, around: boolean)
 }
 
 export function paragraphTextObjectOperation(
-  textarea: TextareaRenderable,
+  textarea: Pick<TextareaRenderable, "plainText" | "cursorOffset">,
   around: boolean,
   operation: VimOperator,
   count = 1,
@@ -857,11 +848,7 @@ function deleteOffsets(textarea: TextareaRenderable, startOffset: number, endOff
   if (endOffset <= startOffset) return
   const end = Math.min(endOffset, textarea.plainText.length)
   if (end <= startOffset) return
-  const start = textarea.editBuffer.offsetToPosition(startOffset)
-  const pos = textarea.editBuffer.offsetToPosition(end)
-  if (!start || !pos) return
-  textarea.deleteRange(start.row, start.col, pos.row, pos.col)
-  textarea.cursorOffset = startOffset
+  if (textarea.deleteRange(startOffset, end)) textarea.cursorOffset = startOffset
 }
 
 function swap(char: string) {
@@ -1287,14 +1274,14 @@ export function syncSelection(textarea: TextareaRenderable, anchor: number, line
     hi = lineEnd(text, hi - 1)
     if (hi < text.length) hi++
   }
-  const ta = textarea as any
+  const ta = textarea.editor as any
   const forward = cursor >= anchor
   textarea.cursorOffset = forward ? lo : hi
   ta.updateSelectionForMovement(true, true)
   textarea.cursorOffset = forward ? hi : lo
   ta.updateSelectionForMovement(true, false)
   textarea.cursorOffset = cursor
-  textarea.editorView.setSelection(lo, hi, textarea.selectionBg, textarea.selectionFg)
+  textarea.editorView.setSelection(lo, hi, textarea.editor.selectionBg, textarea.editor.selectionFg)
 }
 
 export function toggleVisualEnd(textarea: TextareaRenderable, anchor: number, linewise = false) {
@@ -1310,11 +1297,11 @@ export function toggleVisualEnd(textarea: TextareaRenderable, anchor: number, li
     if (hi < text.length) hi++
   }
 
-  textarea.editorView.setSelection(lo, hi, textarea.selectionBg, textarea.selectionFg)
+  textarea.editorView.setSelection(lo, hi, textarea.editor.selectionBg, textarea.editor.selectionFg)
 }
 
 export function clearSelection(textarea: TextareaRenderable) {
-  const ta = textarea as any
+  const ta = textarea.editor as any
   ta.updateSelectionForMovement(false, true)
   textarea.editorView.resetSelection()
 }

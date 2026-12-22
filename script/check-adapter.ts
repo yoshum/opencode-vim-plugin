@@ -183,6 +183,7 @@ function fakeTextarea() {
     cursorOffset: 0,
     focused: true,
     editBuffer: {
+      getTabWidth: () => 2,
       offsetToPosition(offset: number) {
         return { row: 0, col: offset }
       },
@@ -209,6 +210,9 @@ function fakeTextarea() {
     showCursor: true,
     cursorStyle: undefined,
     onPaste: undefined as ((event: any) => void) | undefined,
+    getTextRange(start: number, end: number) {
+      return this.plainText.slice(start, end)
+    },
     insertText(text: string) {
       this.plainText = this.plainText.slice(0, this.cursorOffset) + text + this.plainText.slice(this.cursorOffset)
       this.cursorOffset += text.length
