@@ -91,3 +91,86 @@ describe("display motion column intent", () => {
     expect(textarea.cursorOffset).toBe(39)
   })
 })
+
+describe("Unicode prompt motions", () => {
+  for (const zero of ["\u200b", "\u2060", "\ufeff"]) {
+    const code = zero.charCodeAt(0).toString(16).toUpperCase()
+    test(`h crosses U+${code} in one step`, async () => {
+      const { textarea, press } = await setup("foo" + zero + "bar baz")
+      press("$")
+      for (let column = 8; column >= 0; column--) {
+        press("h")
+        expect(textarea.cursorOffset).toBe(column)
+      }
+    })
+  }
+
+  test("moves between whole characters in a mixed-width prompt", async () => {
+    const { textarea, press } = await setup("a日本b")
+    for (const [key, column] of [["l", 1], ["l", 3], ["l", 5], ["l", 5], ["h", 3]] as const) {
+      press(key)
+      expect(textarea.visualCursor.visualCol).toBe(column)
+    }
+  })
+
+  test("escape and $ stay on the final full-width character", async () => {
+    const { textarea, press } = await setup("")
+    press("i")
+    textarea.insertText("日本語")
+    press("escape")
+    expect(textarea.cursorOffset).toBe(4)
+    press("l")
+    expect(textarea.cursorOffset).toBe(4)
+    press("0")
+    press("$")
+    expect(textarea.cursorOffset).toBe(4)
+  })
+
+  test("counts combining sequences and emoji as single characters", async () => {
+    const { textarea, press } = await setup("e\u0301👩‍💻a")
+    press("2")
+    press("l")
+    expect(textarea.cursorOffset).toBe(3)
+    press("h")
+    expect(textarea.cursorOffset).toBe(1)
+  })
+
+  test("j and k preserve the display column across mixed-width lines", async () => {
+    const { textarea, press } = await setup("日a\nabc\n日本語", 2)
+    press("j")
+    expect(textarea.visualCursor.visualCol).toBe(2)
+    press("j")
+    expect(textarea.visualCursor.visualCol).toBe(2)
+    press("k")
+    expect(textarea.visualCursor.visualCol).toBe(2)
+  })
+
+  test("g$ and g0 stop at the edges of a wrapped line", async () => {
+    const { textarea, press } = await setup("日本語".repeat(8), 0, 10)
+    press("g")
+    press("$")
+    expect(textarea.cursorOffset).toBe(8)
+    press("g")
+    press("j")
+    expect(textarea.cursorOffset).toBe(18)
+    press("g")
+    press("0")
+    expect(textarea.cursorOffset).toBe(10)
+  })
+
+  test("x deletes the character under the cursor after a wide character", async () => {
+    const { textarea, press } = await setup("日本語", 2)
+    press("x")
+    expect(textarea.plainText).toBe("日語")
+    expect(textarea.cursorOffset).toBe(2)
+    press("p")
+    expect(textarea.plainText).toBe("日語本")
+  })
+
+  test("g$ stops on the current wrapped row when the viewport has scrolled", async () => {
+    const { textarea, press } = await setup("日".repeat(100), 100, 10)
+    press("g")
+    press("$")
+    expect(textarea.cursorOffset).toBe(108)
+  })
+})
