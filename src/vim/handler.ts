@@ -1110,6 +1110,7 @@ export function createVimHandler(options: {
         clearWantedColumn()
         clearVisualWantedColumn()
         input.jump(jump.action)
+        if (jump.action === "bottom") clampCursorToLine(input.textarea())
       }
       event.preventDefault()
       return true

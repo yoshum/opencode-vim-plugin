@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process"
 import type { Context, KeymapCommand } from "@opencode/plugin/tui/context"
 import { CliRenderEvents, RGBA, type KeyEvent, type TextareaRenderable } from "@opentui/core"
 import { createVimHandler, type VimEvent } from "./vim/handler"
+import { textPositions } from "./vim/text-position"
 import { useVimIndicator } from "./vim/indicator"
 import { createVimState, type VimMode, type VimRegister } from "./vim/state"
 
@@ -697,6 +698,8 @@ export function createPromptVim(
     const editor = promptEditor()
     if (!editor || span.end <= span.start) return
     flash++
+    const { toOffset } = textPositions(editor)
+    span = { start: toOffset(span.start), end: toOffset(span.end) }
     flashSpan = span
     const id = flash
     const cursor = editor.cursorOffset

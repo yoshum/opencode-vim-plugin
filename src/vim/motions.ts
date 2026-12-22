@@ -189,7 +189,7 @@ export function alignVisualColumn(textarea: TextareaRenderable, column: number) 
   const text = textarea.plainText
 
   while (cursor.visualCol < column) {
-    const next = textarea.nextIndex
+    const next = textarea.nextIndex()
     if (next > lineLast(text, textarea.cursorOffset)) break
 
     setVisualOffset(textarea, next)
@@ -206,7 +206,7 @@ export function alignVisualColumn(textarea: TextareaRenderable, column: number) 
 export function moveRight(textarea: TextareaRenderable) {
   const text = textarea.plainText
   const last = lineLast(text, textarea.cursorOffset)
-  textarea.cursorOffset = Math.min(last, textarea.nextIndex)
+  textarea.cursorOffset = Math.min(last, textarea.nextIndex())
 }
 
 export function moveLineUp(textarea: TextareaRenderable, column?: VimWantedColumn) {
@@ -271,7 +271,7 @@ export function visualLineEnd(textarea: TextareaRenderable) {
 
   let offset = textarea.cursorOffset
   while (offset < lineLast(textarea.plainText, offset)) {
-    setVisualOffset(textarea, textarea.nextIndex)
+    setVisualOffset(textarea, textarea.nextIndex())
     const moved = textarea.cursorOffset
     if (moved === offset) return offset
     if (visualRow(textarea) !== row) {
@@ -1040,7 +1040,7 @@ export function copyPreviousParagraph(
 export function appendAfterCursor(textarea: TextareaRenderable) {
   const text = textarea.plainText
   const end = lineEnd(text, textarea.cursorOffset)
-  textarea.cursorOffset = Math.min(textarea.cursorOffset + 1, end)
+  textarea.cursorOffset = Math.min(textarea.nextIndex(), end)
 }
 
 export function appendLineEnd(textarea: TextareaRenderable) {
@@ -1073,8 +1073,9 @@ export function deleteUnderCursor(textarea: TextareaRenderable): VimRegister {
   const startOffset = textarea.cursorOffset
   const end = lineEnd(text, startOffset)
   if (startOffset >= end) return null
-  const yanked = text[startOffset]
-  deleteOffsets(textarea, startOffset, startOffset + 1)
+  const next = textarea.nextIndex()
+  const yanked = text.slice(startOffset, next)
+  deleteOffsets(textarea, startOffset, next)
   clampCursorToLine(textarea)
   return { text: yanked, linewise: false }
 }
@@ -1164,7 +1165,7 @@ export function replaceUnderCursor(textarea: TextareaRenderable, value: string) 
     textarea.insertText(value)
     return
   }
-  deleteOffsets(textarea, offset, offset + 1)
+  deleteOffsets(textarea, offset, textarea.nextIndex())
   textarea.insertText(value)
 }
 
@@ -1194,7 +1195,7 @@ export function pasteAfter(textarea: TextareaRenderable, reg: VimRegister) {
     textarea.cursorOffset = end + 1
     return
   }
-  textarea.cursorOffset = Math.min(textarea.cursorOffset + 1, textarea.plainText.length)
+  textarea.cursorOffset = textarea.nextIndex()
   textarea.insertText(reg.text)
   textarea.cursorOffset = Math.max(0, textarea.cursorOffset - 1)
 }
@@ -1216,7 +1217,7 @@ export function pasteBefore(textarea: TextareaRenderable, reg: VimRegister) {
 
 export function pasteOverSelection(textarea: TextareaRenderable, reg: VimRegister): VimRegister {
   if (!reg) return null
-  const sel = textarea.editorView.getSelection()
+  const sel = textarea.getSelection()
   if (!sel || sel.end <= sel.start) return null
   const start = Math.max(0, Math.min(sel.start, textarea.plainText.length))
   const end = Math.max(start, Math.min(sel.end, textarea.plainText.length))
@@ -1265,15 +1266,8 @@ export function pasteOverVisualSelection(
 }
 
 export function syncSelection(textarea: TextareaRenderable, anchor: number, linewise = false) {
-  const text = textarea.plainText
   const cursor = textarea.cursorOffset
-  let lo = Math.min(anchor, cursor)
-  let hi = Math.max(anchor + 1, cursor + 1)
-  if (linewise) {
-    lo = lineStart(text, lo)
-    hi = lineEnd(text, hi - 1)
-    if (hi < text.length) hi++
-  }
+  const { start: lo, end: hi } = selectionRange(textarea, anchor, linewise)!
   const ta = textarea.editor as any
   const forward = cursor >= anchor
   textarea.cursorOffset = forward ? lo : hi
@@ -1281,23 +1275,12 @@ export function syncSelection(textarea: TextareaRenderable, anchor: number, line
   textarea.cursorOffset = forward ? hi : lo
   ta.updateSelectionForMovement(true, false)
   textarea.cursorOffset = cursor
-  textarea.editorView.setSelection(lo, hi, textarea.editor.selectionBg, textarea.editor.selectionFg)
+  textarea.setSelection(lo, hi)
 }
 
 export function toggleVisualEnd(textarea: TextareaRenderable, anchor: number, linewise = false) {
-  const text = textarea.plainText
-  const cursor = textarea.cursorOffset
-
-  let lo = Math.min(anchor, cursor)
-  let hi = Math.max(anchor + 1, cursor + 1)
-
-  if (linewise) {
-    lo = lineStart(text, lo)
-    hi = lineEnd(text, hi - 1)
-    if (hi < text.length) hi++
-  }
-
-  textarea.editorView.setSelection(lo, hi, textarea.editor.selectionBg, textarea.editor.selectionFg)
+  const { start, end } = selectionRange(textarea, anchor, linewise)!
+  textarea.setSelection(start, end)
 }
 
 export function clearSelection(textarea: TextareaRenderable) {
@@ -1309,13 +1292,13 @@ export function clearSelection(textarea: TextareaRenderable) {
 function selectionRange(textarea: TextareaRenderable, anchor?: number, linewise = false) {
   if (anchor === undefined) return null
   let start = Math.min(anchor, textarea.cursorOffset)
-  let end = Math.max(anchor + 1, textarea.cursorOffset + 1)
+  let end = Math.max(anchor, textarea.cursorOffset)
   if (linewise) {
     const text = textarea.plainText
     start = lineStart(text, start)
-    end = lineEnd(text, end - 1)
+    end = lineEnd(text, end)
     if (end < text.length) end++
-  }
+  } else end = textarea.nextIndex(end)
   return { start, end }
 }
 
