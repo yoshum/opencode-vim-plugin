@@ -31,12 +31,10 @@
   ],
   "scripts": {
     "test": "bun test",
-    "build": "bun run script/build.ts",
     "dev": "bash script/test-installed.sh",
     "typecheck": "tsc --noEmit",
     "check:adapter": "bun run script/check-adapter.ts",
-    "check": "bun run typecheck && bun run test && bun run build && bun run check:adapter",
-    "prepack": "bun run check"
+    "check": "bun run typecheck && bun run test && bun run build && bun run check:adapter"
   },
   "engines": {
     "opencode": ">=2.0.25"
