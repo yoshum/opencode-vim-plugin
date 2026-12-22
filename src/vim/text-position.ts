@@ -5,11 +5,16 @@ const identity = { toIndex: (offset: number) => offset, toOffset: (index: number
 // Vim spans use UTF-16 indices. OpenTUI offsets count cells, plus one per newline.
 // A position inside a grapheme belongs to its first cell.
 export function textPositions(editor: TextareaRenderable, text = editor.plainText) {
-  if (!/[^\x20-\x7e\n]/.test(text)) return identity
+  if (!/[^\x20-\x7e\n]/.test(text)) {
+    return { ...identity, indexAtOrAfter: (index: number) => Math.min(index, text.length) }
+  }
 
   const maxWidth = Math.max(2, editor.editBuffer.getTabWidth())
+  const limit = text.length * maxWidth
+  // A separately inserted zero-width suffix can be absent from every cell range.
+  const rangeLength = editor.getTextRange(0, limit).length
   function toIndex(offset: number) {
-    return text.length - editor.getTextRange(offset, text.length * maxWidth).length
+    return rangeLength - editor.getTextRange(offset, limit).length
   }
 
   function toOffset(index: number) {
@@ -25,5 +30,13 @@ export function textPositions(editor: TextareaRenderable, text = editor.plainTex
     return lo
   }
 
-  return { toIndex, toOffset }
+  // Deletion consumes zero-width characters up to the next cursor position.
+  // Inside a wide character, several cells can map to the same string index.
+  function indexAtOrAfter(index: number, offset = toOffset(index)) {
+    let current = toIndex(offset)
+    while (current < index && current < rangeLength) current = toIndex(++offset)
+    return current
+  }
+
+  return { toIndex, toOffset, indexAtOrAfter }
 }

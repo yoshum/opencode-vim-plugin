@@ -93,6 +93,27 @@ describe("display motion column intent", () => {
 })
 
 describe("Unicode prompt motions", () => {
+  for (const zero of ["\u200b", "\u2060", "\ufeff"]) {
+    const code = zero.charCodeAt(0).toString(16).toUpperCase()
+    test(`h crosses U+${code} in one step`, async () => {
+      const { textarea, press } = await setup("foo" + zero + "bar baz")
+      press("$")
+      for (let column = 8; column >= 0; column--) {
+        press("h")
+        expect(textarea.cursorOffset).toBe(column)
+      }
+    })
+
+    test(`b crosses U+${code} to reach the previous word`, async () => {
+      const { textarea, press } = await setup("foo" + zero + "bar baz")
+      press("$")
+      for (const column of [7, 3, 0]) {
+        press("b")
+        expect(textarea.cursorOffset).toBe(column)
+      }
+    })
+  }
+
   test("moves between whole characters in a mixed-width prompt", async () => {
     const { textarea, press } = await setup("a日本b")
     for (const [key, column] of [["l", 1], ["l", 3], ["l", 5], ["l", 5], ["h", 3]] as const) {

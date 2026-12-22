@@ -31,9 +31,17 @@ export class VimTextarea {
     this.editor.cursorOffset = this.positions.toOffset(index)
   }
 
+  previousIndex(index?: number) {
+    const { toOffset, toIndex } = this.positions
+    const offset = index === undefined ? this.editor.cursorOffset : toOffset(index)
+    return toIndex(Math.max(0, offset - 1))
+  }
+
   nextIndex(index?: number) {
-    const offset = index === undefined ? this.editor.cursorOffset : this.positions.toOffset(index)
-    return (index ?? this.cursorOffset) + this.editor.getTextRange(offset, offset + 1).length
+    const { toIndex, indexAtOrAfter } = this.positions
+    if (index !== undefined) return indexAtOrAfter(index + 1)
+    const offset = this.editor.cursorOffset
+    return indexAtOrAfter(toIndex(offset) + 1, offset + 1)
   }
 
   setSelection(start: number, end: number) {

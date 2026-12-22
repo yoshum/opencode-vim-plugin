@@ -574,6 +574,47 @@ for (const keys of ["dfe", "cfe"]) {
   })
 }
 
+for (const keys of ["x", "diw", "db"]) {
+  test(`${keys} saves zero-width characters consumed by the deletion`, async () => {
+    const zero = "\u200b\u2060\ufeff"
+    const text = "foo" + zero + "bar"
+    const { textarea, state, press } = await setup(text, keys === "db" ? 3 : 2)
+    for (const key of keys) press(key)
+    expect(textarea.plainText).toBe(keys === "x" ? "fobar" : "bar")
+    expect(state.register()?.text).toBe((keys === "x" ? "o" : "foo") + zero)
+    press("P")
+    expect(textarea.plainText).toBe(text)
+    expect(textarea.cursorOffset).toBe(2)
+  })
+}
+
+for (const [keys, text, offset, remaining, deleted] of [
+  ["diw", "日\u200bbar", 0, "bar", "日\u200b"],
+  ["diw", "foo\u200b日", 3, "foo\u200b", "日"],
+  ["db", "foo\u200b日a", 5, "foo\u200ba", "日"],
+  ["dw", "foo\u200bbar", 0, "bar", "foo\u200b"],
+  ["dw", "foo\u200b\nbar", 0, "\nbar", "foo\u200b"],
+] as const) {
+  test(`${keys} respects cell boundaries in ${JSON.stringify(text)}`, async () => {
+    const { textarea, state, press } = await setup(text, offset)
+    for (const key of keys) press(key)
+    expect(textarea.plainText).toBe(remaining)
+    expect(state.register()?.text).toBe(deleted)
+  })
+}
+
+test("a separately inserted zero-width suffix stays outside the preceding cell", async () => {
+  const { textarea, state, press } = await setup("")
+  press("i")
+  textarea.insertText("foo")
+  textarea.insertText("\u200b")
+  press("escape")
+  expect(textarea.cursorOffset).toBe(2)
+  press("x")
+  expect(textarea.plainText).toBe("fo\u200b")
+  expect(state.register()?.text).toBe("o")
+})
+
 test("diw keeps marks attached to a selected space", async () => {
   const { textarea, state, press } = await setup("x \u0301b", 1)
   for (const key of "diw") press(key)

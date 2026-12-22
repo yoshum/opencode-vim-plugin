@@ -168,7 +168,7 @@ export function getLineColumn(textarea: TextareaRenderable) {
 export function moveLeft(textarea: TextareaRenderable) {
   const text = textarea.plainText
   const start = lineStart(text, textarea.cursorOffset)
-  textarea.cursorOffset = Math.max(start, textarea.cursorOffset - 1)
+  textarea.cursorOffset = Math.max(start, textarea.previousIndex())
 }
 
 export function moveLineBeginning(textarea: TextareaRenderable) {
@@ -548,10 +548,13 @@ export function nextWordStart(text: string, offset: number, big: boolean) {
 }
 
 export function prevWordStart(text: string, offset: number, big: boolean) {
-  let pos = Math.min(offset, text.length)
+  const { previous } = graphemeBoundaries(text)
+  return wordStartAtOrBefore(text, previous(Math.min(offset, text.length)), big)
+}
+
+export function wordStartAtOrBefore(text: string, pos: number, big: boolean) {
   if (pos <= 0) return 0
   const { previous } = graphemeBoundaries(text)
-  pos = previous(pos)
   while (pos > 0 && wordClass(text[pos], big) === "blank") pos = previous(pos)
 
   const target = wordClass(text[pos], big)
@@ -588,30 +591,35 @@ export function wordEnd(text: string, offset: number, big: boolean) {
 
 export function wordTextObjectOperation(textarea: TextareaRenderable, around: boolean, big = false): VimOperatorResult {
   const text = textarea.plainText
-  if (!text.length) return { span: null, register: null }
-
-  const blank = wordTextObjectBlankSpan(text, textarea.cursorOffset, big)
-  if (blank) {
-    if (!around) return buildOperatorResult(text, blank, null, false)
-    return buildOperatorResult(text, wordTextObjectAroundBlankSpan(text, blank, big), null, false)
+  const span = wordTextObjectSpan(text, textarea.cursorOffset, around, big)
+  if (span) {
+    const { indexAtOrAfter } = textarea.positions
+    span.start = indexAtOrAfter(span.start)
+    span.end = indexAtOrAfter(span.end)
   }
+  return buildOperatorResult(text, span, null, false)
+}
 
-  const inner = wordTextObjectInnerSpan(text, textarea.cursorOffset, big)
-  if (!inner) return { span: null, register: null }
-  if (!around) return buildOperatorResult(text, inner, null, false)
+function wordTextObjectSpan(text: string, cursor: number, around: boolean, big: boolean): VimSpan | null {
+  if (!text.length) return null
+  const blank = wordTextObjectBlankSpan(text, cursor, big)
+  if (blank) return around ? wordTextObjectAroundBlankSpan(text, blank, big) : blank
+
+  const inner = wordTextObjectInnerSpan(text, cursor, big)
+  if (!inner || !around) return inner
 
   const trailing = inner.end < text.length ? wordTextObjectBlankSpan(text, inner.end, big) : null
-  if (trailing) return buildOperatorResult(text, { start: inner.start, end: trailing.end }, null, false)
+  if (trailing) return { start: inner.start, end: trailing.end }
 
   const leading = inner.start > 0 ? wordTextObjectBlankSpan(text, inner.start - 1, big) : null
-  return buildOperatorResult(text, { start: leading?.start ?? inner.start, end: inner.end }, null, false)
+  return { start: leading?.start ?? inner.start, end: inner.end }
 }
 
 function wordTextObjectInnerSpan(text: string, cursor: number, big: boolean): VimSpan | null {
   const { next, previous } = graphemeBoundaries(text)
   const pos = cursor < text.length ? cursor : previous(text.length)
   if (text[pos] === "\n") return null
-  return { start: prevWordStart(text, next(pos), big), end: next(wordRunEnd(text, pos, big)) }
+  return { start: wordStartAtOrBefore(text, pos, big), end: next(wordRunEnd(text, pos, big)) }
 }
 
 function wordTextObjectBlankSpan(text: string, cursor: number, big: boolean): VimSpan | null {
@@ -823,8 +831,7 @@ export function moveWordNext(textarea: TextareaRenderable) {
 }
 
 export function moveWordPrev(textarea: TextareaRenderable) {
-  const text = textarea.plainText
-  textarea.cursorOffset = prevWordStart(text, textarea.cursorOffset, false)
+  textarea.cursorOffset = wordStartAtOrBefore(textarea.plainText, textarea.previousIndex(), false)
 }
 
 export function moveWordEnd(textarea: TextareaRenderable) {
@@ -838,8 +845,7 @@ export function moveBigWordNext(textarea: TextareaRenderable) {
 }
 
 export function moveBigWordPrev(textarea: TextareaRenderable) {
-  const text = textarea.plainText
-  textarea.cursorOffset = prevWordStart(text, textarea.cursorOffset, true)
+  textarea.cursorOffset = wordStartAtOrBefore(textarea.plainText, textarea.previousIndex(), true)
 }
 
 export function moveBigWordEnd(textarea: TextareaRenderable) {
