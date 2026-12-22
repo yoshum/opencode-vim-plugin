@@ -178,29 +178,10 @@ export function clampCursorToLine(textarea: TextareaRenderable) {
 }
 
 export function alignVisualColumn(textarea: TextareaRenderable, column: number) {
-  const view = textarea.editorView as {
-    getVisualCursor?: () => { visualRow: number; visualCol: number; offset: number }
-    setCursorByOffset?: (offset: number) => void
-  }
-  if (typeof view?.getVisualCursor !== "function") return
-
-  let cursor = view.getVisualCursor()
-  const row = cursor.visualRow
-  const text = textarea.plainText
-
-  while (cursor.visualCol < column) {
-    const next = textarea.nextIndex()
-    if (next > lineLast(text, textarea.cursorOffset)) break
-
-    setVisualOffset(textarea, next)
-
-    const moved = view.getVisualCursor()
-    if (moved.offset === cursor.offset || moved.visualRow !== row || moved.visualCol > column) {
-      textarea.editor.cursorOffset = cursor.offset
-      break
-    }
-    cursor = moved
-  }
+  const start = textarea.editorView.getVisualSOL?.()
+  if (!start) return
+  const target = textarea.positions.toIndex(start.offset + column)
+  setVisualOffset(textarea, Math.min(target, visualLineEnd(textarea)))
 }
 
 export function moveRight(textarea: TextareaRenderable) {
@@ -242,45 +223,17 @@ function setVisualOffset(textarea: TextareaRenderable, offset: number) {
   else textarea.cursorOffset = offset
 }
 
-function visualRow(textarea: TextareaRenderable) {
-  const view = textarea.editorView as { getVisualCursor?: () => { visualRow: number } }
-  return typeof view?.getVisualCursor === "function" ? view.getVisualCursor().visualRow : undefined
-}
-
 export function visualLineStart(textarea: TextareaRenderable) {
-  const row = visualRow(textarea)
-  if (row === undefined) return lineStart(textarea.plainText, textarea.cursorOffset)
-
-  let offset = textarea.cursorOffset
-  while (offset > lineStart(textarea.plainText, offset)) {
-    setVisualOffset(textarea, offset - 1)
-    const moved = textarea.cursorOffset
-    if (moved === offset) return offset
-    if (visualRow(textarea) !== row) {
-      setVisualOffset(textarea, offset)
-      return offset
-    }
-    offset = moved
-  }
-  return offset
+  const start = textarea.editorView.getVisualSOL?.()
+  if (!start) return lineStart(textarea.plainText, textarea.cursorOffset)
+  return textarea.positions.toIndex(start.offset)
 }
 
 export function visualLineEnd(textarea: TextareaRenderable) {
-  const row = visualRow(textarea)
-  if (row === undefined) return lineLast(textarea.plainText, textarea.cursorOffset)
-
-  let offset = textarea.cursorOffset
-  while (offset < lineLast(textarea.plainText, offset)) {
-    setVisualOffset(textarea, textarea.nextIndex())
-    const moved = textarea.cursorOffset
-    if (moved === offset) return offset
-    if (visualRow(textarea) !== row) {
-      setVisualOffset(textarea, offset)
-      return offset
-    }
-    offset = moved
-  }
-  return offset
+  const last = lineLast(textarea.plainText, textarea.cursorOffset)
+  // OpenTUI returns the insertion point after the last character on a logical line.
+  const end = textarea.editorView.getVisualEOL?.()
+  return end ? Math.min(last, textarea.positions.toIndex(end.offset)) : last
 }
 
 export function moveVisualLineBeginning(textarea: TextareaRenderable) {

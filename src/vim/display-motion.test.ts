@@ -200,4 +200,11 @@ describe("Unicode prompt motions", () => {
     expect(textarea.plainText).toBe("日aaab")
     expect(textarea.cursorOffset).toBe(4)
   })
+
+  test("g$ stops on the current wrapped row when the viewport has scrolled", async () => {
+    const { textarea, press } = await setup("日".repeat(100), 100, 10)
+    press("g")
+    press("$")
+    expect(textarea.cursorOffset).toBe(108)
+  })
 })
