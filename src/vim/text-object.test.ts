@@ -546,3 +546,46 @@ describe("whole buffer text objects", () => {
     expect(textarea.plainText).toBe("")
   })
 })
+
+for (const op of ["d", "c", "y"]) {
+  test(`${op}g$ includes the entire final emoji in the register`, async () => {
+    const { textarea, state, press } = await setup("ab👍")
+    for (const key of op + "g$") press(key)
+    expect(state.register()?.text).toBe("ab👍")
+    expect(textarea.plainText).toBe(op === "y" ? "ab👍" : "")
+  })
+}
+
+for (const keys of ["diw", "ciw", "de", "cw", "dE", "cW"]) {
+  test(`${keys} removes the same complete word it saves in the register`, async () => {
+    const { textarea, state, press } = await setup("cafe\u0301 bar")
+    for (const key of keys) press(key)
+    expect(textarea.plainText).toBe(" bar")
+    expect(state.register()?.text).toBe("cafe\u0301")
+  })
+}
+
+for (const keys of ["dfe", "cfe"]) {
+  test(`${keys} matches the base letter and includes its combining mark`, async () => {
+    const { textarea, state, press } = await setup("cafe\u0301 bee")
+    for (const key of keys) press(key)
+    expect(textarea.plainText).toBe(" bee")
+    expect(state.register()?.text).toBe("cafe\u0301")
+  })
+}
+
+test("diw keeps marks attached to a selected space", async () => {
+  const { textarea, state, press } = await setup("x \u0301b", 1)
+  for (const key of "diw") press(key)
+  expect(textarea.plainText).toBe("xb")
+  expect(state.register()?.text).toBe(" \u0301")
+})
+
+test("backward T stops after the whole match for motion and deletion", async () => {
+  const { textarea, state, press } = await setup("e\u0301abc")
+  for (const key of "$Te") press(key)
+  expect(textarea.cursorOffset).toBe(1)
+  for (const key of "$dTe") press(key)
+  expect(textarea.plainText).toBe("e\u0301c")
+  expect(state.register()?.text).toBe("ab")
+})

@@ -74,6 +74,7 @@ import {
   substituteLine,
   substituteLineEnd,
   syncSelection,
+  tillTarget,
   toggleVisualEnd,
   toggleCase,
   toggleSelectionCase,
@@ -533,7 +534,7 @@ export function createVimHandler(options: {
     const start = textarea.cursorOffset
     if (start >= textarea.plainText.length) return charwiseOperation(null)
     const end = Array.from({ length: count }).reduce<number>(
-      (offset) => wordEnd(textarea.plainText, offset, big) + 1,
+      (offset) => textarea.nextIndex(wordEnd(textarea.plainText, offset, big)),
       start,
     )
     return charwiseOperation(end > start ? { start, end } : null)
@@ -637,7 +638,7 @@ export function createVimHandler(options: {
       textarea.cursorOffset = cursor
 
       if (key === "$") {
-        const end = textarea.plainText[target] && textarea.plainText[target] !== "\n" ? target + 1 : target
+        const end = textarea.plainText[target] === "\n" ? target : textarea.nextIndex(target)
         return charwiseOperation(end > cursor ? { start: cursor, end } : null)
       }
 
@@ -831,7 +832,9 @@ export function createVimHandler(options: {
 
   function findCharCount(char: string, forward: boolean, till: boolean, count: number, repeat = false) {
     const target = findCharTargetOffset(char, forward, till, count, repeat)
-    if (target !== null) input.textarea().cursorOffset = target + (till ? (forward ? -1 : 1) : 0)
+    if (target === null) return
+    const textarea = input.textarea()
+    textarea.cursorOffset = till ? tillTarget(textarea.plainText, target, forward) : target
   }
 
   function findOperation(char: string, forward: boolean, till: boolean, count = 1) {
@@ -841,11 +844,11 @@ export function createVimHandler(options: {
     if (offset === null) return charwiseOperation(null)
 
     if (forward) {
-      const spanEnd = till ? offset : offset + 1
+      const spanEnd = till ? offset : textarea.nextIndex(offset)
       return charwiseOperation(spanEnd > start ? { start, end: spanEnd } : null)
     }
 
-    const spanStart = till ? offset + 1 : offset
+    const spanStart = till ? textarea.nextIndex(offset) : offset
     return charwiseOperation(spanStart < start ? { start: spanStart, end: start } : null)
   }
 

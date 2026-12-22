@@ -208,3 +208,32 @@ describe("Unicode prompt motions", () => {
     expect(textarea.cursorOffset).toBe(108)
   })
 })
+
+test("visual r replaces each grapheme once and preserves line breaks", async () => {
+  const { textarea, press } = await setup("👩‍💻👍\ne\u0301x")
+  for (const key of "vjrz") press(key)
+  expect(textarea.plainText).toBe("zz\nzx")
+})
+
+for (const [text, keys, column] of [
+  ["cafe\u0301 bar", "w", 5],
+  ["cafe\u0301 bar", "ee", 7],
+  ["1️⃣ foo", "w", 3],
+  ["foo 👍 bar", "eee", 9],
+  ["foo 👍 bar", "EEE", 9],
+  ["foo 👍 bar", "WW", 7],
+] as const) {
+  test(`${keys} moves past whole graphemes in ${text}`, async () => {
+    const { textarea, press } = await setup(text)
+    for (const key of keys) press(key)
+    expect(textarea.cursorOffset).toBe(column)
+  })
+}
+
+test("repeating t skips the same match after a multi-unit grapheme", async () => {
+  const { textarea, press } = await setup("a👍xbx")
+  for (const key of "tx") press(key)
+  expect(textarea.cursorOffset).toBe(1)
+  press(";")
+  expect(textarea.cursorOffset).toBe(4)
+})
