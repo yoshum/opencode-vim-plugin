@@ -65,3 +65,10 @@ describe("counted case toggle", () => {
     expect(textarea.cursorOffset).toBe(2)
   })
 })
+
+test("~ toggles the base letter without duplicating its combining mark", async () => {
+  const { textarea, press } = await setup("e\u0301x")
+  press("~")
+  expect(textarea.plainText).toBe("E\u0301x")
+  expect(textarea.cursorOffset).toBe(1)
+})

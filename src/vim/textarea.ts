@@ -44,6 +44,13 @@ export class VimTextarea {
     this.editorView.setSelection(toOffset(start), toOffset(end), this.editor.selectionBg, this.editor.selectionFg)
   }
 
+  getSelection() {
+    const selection = this.editorView.getSelection()
+    if (!selection) return null
+    const { toIndex } = this.positions
+    return { start: toIndex(selection.start), end: toIndex(selection.end) }
+  }
+
   deleteRange(start: number, end: number) {
     const positions = this.positions
     const from = this.editor.editBuffer.offsetToPosition(positions.toOffset(start))

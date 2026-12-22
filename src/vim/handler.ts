@@ -640,7 +640,7 @@ export function createVimHandler(options: {
       textarea.cursorOffset = cursor
 
       if (key === "$") {
-        const end = textarea.plainText[target] && textarea.plainText[target] !== "\n" ? target + 1 : target
+        const end = textarea.plainText[target] === "\n" ? target : textarea.nextIndex(target)
         return charwiseOperation(end > cursor ? { start: cursor, end } : null)
       }
 
@@ -1110,6 +1110,7 @@ export function createVimHandler(options: {
         clearWantedColumn()
         clearVisualWantedColumn()
         input.jump(jump.action)
+        if (jump.action === "bottom") clampCursorToLine(input.textarea())
       }
       event.preventDefault()
       return true

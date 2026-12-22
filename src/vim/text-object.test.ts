@@ -546,3 +546,24 @@ describe("whole buffer text objects", () => {
     expect(textarea.plainText).toBe("")
   })
 })
+
+for (const op of ["d", "c", "y"]) {
+  test(`${op}g$ includes the entire final emoji in the register`, async () => {
+    const { textarea, state, press } = await setup("ab👍")
+    for (const key of op + "g$") press(key)
+    expect(state.register()?.text).toBe("ab👍")
+    expect(textarea.plainText).toBe(op === "y" ? "ab👍" : "")
+  })
+}
+
+test("a separately inserted zero-width suffix stays outside the preceding cell", async () => {
+  const { textarea, state, press } = await setup("")
+  press("i")
+  textarea.insertText("foo")
+  textarea.insertText("\u200b")
+  press("escape")
+  expect(textarea.cursorOffset).toBe(2)
+  press("x")
+  expect(textarea.plainText).toBe("fo\u200b")
+  expect(state.register()?.text).toBe("o")
+})

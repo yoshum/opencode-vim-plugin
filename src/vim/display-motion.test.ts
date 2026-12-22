@@ -167,10 +167,45 @@ describe("Unicode prompt motions", () => {
     expect(textarea.plainText).toBe("日語本")
   })
 
+  test("visual yank selects whole characters and pastes them unchanged", async () => {
+    const { textarea, press } = await setup("日本語")
+    press("v")
+    press("l")
+    expect(textarea.editorView.getSelection()).toMatchObject({ start: 0, end: 4 })
+    press("y")
+    press("$")
+    press("p")
+    expect(textarea.plainText).toBe("日本語日本")
+  })
+
+  test("character edits keep multi-unit graphemes intact", async () => {
+    const { textarea, press } = await setup("日👩‍💻e\u0301", 2)
+    press("x")
+    expect(textarea.plainText).toBe("日e\u0301")
+    press("p")
+    expect(textarea.plainText).toBe("日e\u0301👩‍💻")
+    press("v")
+    press("h")
+    press("d")
+    expect(textarea.plainText).toBe("日")
+  })
+
+  test("G stops on the last character of a nonempty final line", async () => {
+    const { textarea, press } = await setup("a\n日本語")
+    press("G")
+    expect(textarea.cursorOffset).toBe(6)
+  })
+
   test("g$ stops on the current wrapped row when the viewport has scrolled", async () => {
     const { textarea, press } = await setup("日".repeat(100), 100, 10)
     press("g")
     press("$")
     expect(textarea.cursorOffset).toBe(108)
   })
+})
+
+test("visual r replaces each grapheme once and preserves line breaks", async () => {
+  const { textarea, press } = await setup("👩‍💻👍\ne\u0301x")
+  for (const key of "vjrz") press(key)
+  expect(textarea.plainText).toBe("zz\nzx")
 })
